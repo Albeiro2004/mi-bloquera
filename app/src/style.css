@@ -291,3 +291,11 @@ main.wrap{padding-bottom:calc(96px + var(--bot))}
 .kshare:hover{background:#ffffff40}
 .share{white-space:pre-wrap;word-break:break-word;background:var(--soft);border:1px solid var(--line);border-radius:var(--r);padding:12px;font:14.5px/1.5 system-ui,Roboto,sans-serif;margin:0;max-height:50vh;overflow:auto}
 .kv .neg{color:var(--bad)}
+
+/* avisos de inventario */
+.alertas{display:grid;gap:8px;margin-bottom:16px}
+.alerta{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-radius:8px;border:1px solid;font-size:14.5px;font-weight:600;line-height:1.35}
+.alerta .lucide{margin-top:1px}
+.alerta.aviso{background:#fff6e5;border-color:#f3cf8a;color:#7a4a00}
+.alerta.mal{background:#fdecea;border-color:#f1b5b0;color:#8f1d1d}
+.bajoTxt{color:var(--warn)!important}

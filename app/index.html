@@ -73,6 +73,8 @@
       </div>
     </div>
 
+    <div class="alertas" id="alertas" hidden></div>
+
     <div class="quick" aria-label="Acciones rápidas">
       <button data-go="venta" class="q venta"><i data-lucide="banknote"></i>Vender</button>
       <button data-go="prod" class="q prod"><i data-lucide="factory"></i>Producir</button>
@@ -139,6 +141,7 @@
             <div class="row2"><label>Latas por bulto<input type="text" data-c="latasBulto" inputmode="decimal" data-dec></label><label>Bloques por bulto<input type="text" data-c="bloquesBulto" inputmode="numeric"></label></div>
             <div class="row2"><label class="money">Mano de obra por bulto<input type="text" data-c="mo" inputmode="numeric"></label><label class="money">Luz/gasolina por bulto<input type="text" data-c="en" inputmode="numeric"></label></div>
             <label>Días de curado antes de vender<input type="text" data-c="curado" inputmode="numeric"></label>
+            <div class="row2"><label>Avisar si el cemento baja de (bultos)<input type="text" data-c="minCem" inputmode="numeric"></label><label>Avisar si la arena baja de (latas)<input type="text" data-c="minAre" inputmode="numeric"></label></div>
             <button class="btn pri">Guardar precios</button>
           </form>
           <div class="kv" id="cfgOut"></div>

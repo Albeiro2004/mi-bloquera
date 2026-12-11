@@ -3,7 +3,7 @@ import { App as CapApp } from '@capacitor/app';
 import { Share } from '@capacitor/share';
 import { estado, alCambiar, restaurarSesion, entrar, salir, leerTodo, guardarRegistro, sincronizar, iniciarSincronizacionAutomatica } from './sync.js';
 
-const D = { precio: 1500, cemento: 35000, viaje: 100000, latasViaje: 100, latasBulto: 18, bloquesBulto: 60, mo: 0, en: 0, curado: 7 };
+const D = { precio: 1500, cemento: 35000, viaje: 100000, latasViaje: 100, latasBulto: 18, bloquesBulto: 60, mo: 0, en: 0, curado: 7, minCem: 10, minAre: 100 };
 let cfg = { ...D }, movs = [], todos = [], mes = '', filtro = '';
 const TIPO = { venta: { n: 'Venta', ic: 'banknote' }, prod: { n: 'Producción', ic: 'factory' }, compra: { n: 'Compra', ic: 'shopping-cart' }, gasto: { n: 'Gasto', ic: 'receipt' } };
 const TITULO = { inicio: 'Inicio', historial: 'Historial', ajustes: 'Ajustes' };
@@ -110,9 +110,10 @@ function stats(ym) {
   }
   return { vend, val, gan: val - costo - gas, caja: cob - com - gas - mo };
 }
-function inv() {
+function inv(excluir = null) {
   let cem = 0, are = 0, prod = 0, listos = 0, vend = 0; const lim = addD(hoy(), -N(cfg.curado));
   for (const x of movs) {
+    if (x.id === excluir) continue;
     if (x.t === 'compra') { if (x.k === 'cemento') cem += N(x.q); else are += N(x.q) * N(x.l); }
     else if (x.t === 'prod') { cem -= N(x.bu); are -= N(x.bu) * N(cfg.latasBulto); const b = N(x.bl) - N(x.ma); prod += b; if (x.f <= lim) listos += b; }
     else if (x.t === 'venta') vend += N(x.b);
@@ -151,6 +152,16 @@ function render() {
   $('#iCem').textContent = fd(i.cem); $('#iCem').classList.toggle('warnTxt', i.cem < 0);
   $('#iCemB').textContent = i.cem > 0 ? '≈ ' + fn(i.cem * N(cfg.bloquesBulto)) + ' bloques' : '';
   $('#iAre').textContent = fn(i.are); $('#iAre').classList.toggle('warnTxt', i.are < 0);
+  const bajoC = i.cem >= 0 && i.cem <= N(cfg.minCem), bajoA = i.are >= 0 && i.are <= N(cfg.minAre);
+  $('#iCem').classList.toggle('bajoTxt', bajoC); $('#iAre').classList.toggle('bajoTxt', bajoA);
+  const al = [];
+  if (i.stock < 0) al.push(['mal', 'Vendiste más bloques de los que tienes registrados como producidos. Revisa tus producciones.']);
+  if (i.cem < 0) al.push(['mal', `El cemento está en negativo (${fd(i.cem)} bultos). Falta registrar una compra.`]);
+  else if (bajoC) al.push(['aviso', `Queda poco cemento: ${fd(i.cem)} bultos.`]);
+  if (i.are < 0) al.push(['mal', `La arena está en negativo (${fn(i.are)} latas). Falta registrar una compra.`]);
+  else if (bajoA) al.push(['aviso', `Queda poca arena: ${fn(i.are)} latas.`]);
+  $('#alertas').hidden = !al.length;
+  $('#alertas').innerHTML = al.map(([n, t]) => `<div class="alerta ${n}">${I('triangle-alert')}<span>${t}</span></div>`).join('');
   $('#iAreB').textContent = i.are > 0 ? '≈ ' + fd(i.are / (N(cfg.latasBulto) || 1)) + ' bultos' : '';
 
   const fi = movs.filter(x => x.t === 'venta' && saldo(x) > 0).sort((a, b) => (a.f < b.f ? -1 : 1));
@@ -323,8 +334,24 @@ $('#vB').oninput = vTot; $('#vP').oninput = vTot;
 $('#pBu').oninput = () => { setN($('#pBl'), Math.round(N($('#pBu').value) * N(cfg.bloquesBulto)) || ''); pHint(); };
 $('#kT').onchange = () => { kTipo(); kAuto(); };
 $('#kQ').oninput = kAuto;
-$('#f-venta').onsubmit = e => { e.preventDefault(); if (N($('#vB').value) <= 0) return falta('Escribe cuántos bloques vendiste'); enviar({ t: 'venta', b: N($('#vB').value), p: N($('#vP').value), c: $('#vC').value.trim(), pagado: $('#vPag').checked, f: $('#vF').value || hoy() }, 'Venta guardada'); };
-$('#f-prod').onsubmit = e => { e.preventDefault(); if (N($('#pBu').value) <= 0) return falta('Escribe cuántos bultos usaste'); enviar({ t: 'prod', bu: N($('#pBu').value), bl: N($('#pBl').value), ma: N($('#pMa').value), mo: N($('#pMo').value), f: $('#pF').value || hoy() }, 'Producción guardada'); };
+$('#f-venta').onsubmit = async e => {
+  e.preventDefault();
+  const b = N($('#vB').value);
+  if (b <= 0) return falta('Escribe cuántos bloques vendiste');
+  const i = inv(editId);
+  if (b > i.listos && !(await confirmar('No alcanzan los bloques', `Solo tienes <b>${fn(i.listos)}</b> bloques listos para vender${i.curando ? ` (y ${fn(i.curando)} todavía en curado)` : ''}. Quieres vender <b>${fn(b)}</b>.<br>¿Registrar la venta de todos modos?`, 'Sí, registrar'))) return;
+  enviar({ t: 'venta', b: N($('#vB').value), p: N($('#vP').value), c: $('#vC').value.trim(), pagado: $('#vPag').checked, f: $('#vF').value || hoy() }, 'Venta guardada');
+};
+$('#f-prod').onsubmit = async e => {
+  e.preventDefault();
+  const bu = N($('#pBu').value);
+  if (bu <= 0) return falta('Escribe cuántos bultos usaste');
+  const i = inv(editId), falt = [], latas = bu * N(cfg.latasBulto);
+  if (bu > i.cem) falt.push(`• Cemento: tienes ${fd(i.cem)} y usarás ${fd(bu)} bultos`);
+  if (latas > i.are) falt.push(`• Arena: tienes ${fn(i.are)} y usarás ${fn(latas)} latas`);
+  if (falt.length && !(await confirmar('Faltan materiales', `Según tus registros no alcanza:<br>${falt.join('<br>')}<br>¿Guardar la producción de todos modos?`, 'Sí, guardar'))) return;
+  enviar({ t: 'prod', bu: N($('#pBu').value), bl: N($('#pBl').value), ma: N($('#pMa').value), mo: N($('#pMo').value), f: $('#pF').value || hoy() }, 'Producción guardada');
+};
 $('#f-compra').onsubmit = e => { e.preventDefault(); if (N($('#kQ').value) <= 0) return falta('Escribe la cantidad comprada'); const ar = $('#kT').value === 'arena'; enviar({ t: 'compra', k: $('#kT').value, q: N($('#kQ').value), v: N($('#kV').value), l: ar ? N($('#kL').value) : 0, f: $('#kF').value || hoy() }, 'Compra guardada'); };
 $('#f-gasto').onsubmit = e => { e.preventDefault(); if (N($('#gV').value) <= 0) return falta('Escribe el valor del gasto'); enviar({ t: 'gasto', c: $('#gC').value.trim(), v: N($('#gV').value), f: $('#gF').value || hoy() }, 'Gasto guardado'); };
 

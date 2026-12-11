@@ -55,3 +55,11 @@ create or replace view v_compras as
 create or replace view v_gastos as
   select r.usuario_id, r.id, r.fecha, r.datos->>'c' as concepto, (r.datos->>'v')::numeric as valor
   from registros r where r.tipo = 'gasto' and not r.borrado;
+
+-- Intentos fallidos de login (límite contra adivinar contraseñas). La API también la crea sola si falta.
+create table if not exists login_intentos (
+  clave           text primary key,        -- 'ip:1.2.3.4' o 'u:usuario'
+  fallos          int  not null default 0,
+  desde           bigint not null,         -- inicio de la ventana de conteo (ms)
+  bloqueado_hasta bigint not null default 0
+);
