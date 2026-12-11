@@ -1,4 +1,6 @@
-import { createIcons, LayoutDashboard, List, Plus, Settings, TrendingUp, Package, Banknote, Wallet, Factory, ShoppingCart, Receipt, X, RefreshCw, ChevronLeft, ChevronRight, LogOut, Eye, EyeOff, Calculator, User, BrickWall, Mountain, HandCoins, ChartColumn, SlidersHorizontal, Boxes, TriangleAlert, CircleCheck, CircleAlert, Trash2 } from 'lucide';
+import { createIcons, LayoutDashboard, List, Plus, Settings, TrendingUp, Package, Banknote, Wallet, Factory, ShoppingCart, Receipt, X, RefreshCw, ChevronLeft, ChevronRight, LogOut, Eye, EyeOff, Calculator, User, BrickWall, Mountain, HandCoins, ChartColumn, SlidersHorizontal, Boxes, TriangleAlert, CircleCheck, CircleAlert, Trash2, Pencil, Share2, Copy } from 'lucide';
+import { App as CapApp } from '@capacitor/app';
+import { Share } from '@capacitor/share';
 import { estado, alCambiar, restaurarSesion, entrar, salir, leerTodo, guardarRegistro, sincronizar, iniciarSincronizacionAutomatica } from './sync.js';
 
 const D = { precio: 1500, cemento: 35000, viaje: 100000, latasViaje: 100, latasBulto: 18, bloquesBulto: 60, mo: 0, en: 0, curado: 7 };
@@ -8,7 +10,7 @@ const TITULO = { inicio: 'Inicio', historial: 'Historial', ajustes: 'Ajustes' };
 
 // ---------- utilidades ----------
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const ICONOS = { LayoutDashboard, List, Plus, Settings, TrendingUp, Package, Banknote, Wallet, Factory, ShoppingCart, Receipt, X, RefreshCw, ChevronLeft, ChevronRight, LogOut, Eye, EyeOff, Calculator, User, BrickWall, Mountain, HandCoins, ChartColumn, SlidersHorizontal, Boxes, TriangleAlert, CircleCheck, CircleAlert, Trash2 };
+const ICONOS = { LayoutDashboard, List, Plus, Settings, TrendingUp, Package, Banknote, Wallet, Factory, ShoppingCart, Receipt, X, RefreshCw, ChevronLeft, ChevronRight, LogOut, Eye, EyeOff, Calculator, User, BrickWall, Mountain, HandCoins, ChartColumn, SlidersHorizontal, Boxes, TriangleAlert, CircleCheck, CircleAlert, Trash2, Pencil, Share2, Copy };
 const icons = () => createIcons({ icons: ICONOS });
 const I = n => `<i data-lucide="${n}"></i>`;
 // Números: miles con punto y decimales con coma (1.234.567,5)
@@ -67,12 +69,28 @@ async function recargar() {
   cfg = { ...D, ...(c ? c.datos : {}) };
   movs = todos.filter(r => r.tipo !== 'config' && !r.borrado && r.fecha).map(r => ({ ...r.datos, id: r.id, t: r.tipo, f: r.fecha, s: r.sucio }));
   fillCfg(); render();
+  congelarCostos().catch(() => {});
+}
+// Las ventas viejas (sin costo guardado) se fijan con el costo actual, para que cambiar precios no altere meses pasados
+let congelando = false;
+async function congelarCostos(forzar = false) {
+  if (congelando || (!forzar && !todos.some(r => r.id === cfgId() && !r.borrado))) return;
+  const pend = todos.filter(r => r.tipo === 'venta' && !r.borrado && r.datos.cu == null);
+  if (!pend.length) return;
+  congelando = true;
+  try { const cu = costos().bloque; for (const r of pend) await guardarRegistro({ ...r, datos: { ...r.datos, cu } }); await recargar(); }
+  finally { congelando = false; }
 }
 async function guardar(m) {
   const { id, t, f, s, ...datos } = m;
   await guardarRegistro({ id, tipo: t, fecha: f, datos });
   await recargar();
 }
+
+// ---------- cobros (fiados con abonos) ----------
+const totalV = x => N(x.b) * N(x.p);
+const cobrado = x => (x.pagado ? totalV(x) : Math.min(totalV(x), (x.abonos || []).reduce((a, b) => a + N(b.v), 0)));
+const saldo = x => Math.max(0, totalV(x) - cobrado(x));
 
 // ---------- cálculos ----------
 function costos(c = cfg) {
@@ -81,15 +99,16 @@ function costos(c = cfg) {
   return { lata, bulto, bloque: bulto / (N(c.bloquesBulto) || 1) };
 }
 function stats(ym) {
-  const cu = costos().bloque; let vend = 0, val = 0, cob = 0, gas = 0, com = 0, mo = 0;
+  const cuAct = costos().bloque; let vend = 0, val = 0, cob = 0, gas = 0, com = 0, mo = 0, costo = 0;
   for (const x of movs) {
     if (!x.f.startsWith(ym)) continue;
-    if (x.t === 'venta') { vend += N(x.b); val += N(x.b) * N(x.p); if (x.pagado) cob += N(x.b) * N(x.p); }
+    // cada venta usa el costo por bloque que tenía el día que se hizo (si no lo tiene, el actual)
+    if (x.t === 'venta') { vend += N(x.b); val += N(x.b) * N(x.p); costo += N(x.b) * (x.cu != null ? N(x.cu) : cuAct); cob += cobrado(x); }
     else if (x.t === 'gasto') gas += N(x.v);
     else if (x.t === 'compra') com += N(x.v);
     else if (x.t === 'prod') mo += N(x.mo);
   }
-  return { vend, val, gan: val - vend * cu - gas, caja: cob - com - gas - mo };
+  return { vend, val, gan: val - costo - gas, caja: cob - com - gas - mo };
 }
 function inv() {
   let cem = 0, are = 0, prod = 0, listos = 0, vend = 0; const lim = addD(hoy(), -N(cfg.curado));
@@ -111,9 +130,9 @@ function desc(x) {
 }
 function fila(x, pagar = false) {
   const [t, d, v] = desc(x);
-  const est = x.t === 'venta' ? (x.pagado ? '<span class="tag ok">Pagado</span>' : '<span class="tag f">Fiado</span>') : '';
+  const est = x.t === 'venta' ? (saldo(x) > 0 ? `<span class="tag f">Debe ${fm(saldo(x))}</span>` : '<span class="tag ok">Pagado</span>') : '';
   const sin = x.s ? '<span class="tag p">Sin subir</span>' : '';
-  const btn = pagar ? `<button class="sm" data-pay="${esc(x.id)}">${I('circle-check')}Marcar pagado</button>` : '';
+  const btn = pagar ? `<button class="sm" data-pay="${esc(x.id)}">${I('hand-coins')}Cobrar</button>` : '';
   return `<li class="h-${x.t}" data-id="${esc(x.id)}" tabindex="0"><span class="ic2">${I(TIPO[x.t].ic)}</span><div class="m"><b>${t}</b><small>${fecha(x.f)}${d ? ' · ' + d : ''}</small></div><span class="v num ${v > 0 ? 'pos' : v < 0 ? 'neg' : ''}">${v ? (v > 0 ? '+' : '') + fm(v) : ''}</span><span class="e">${btn}${est}${sin}</span></li>`;
 }
 
@@ -134,8 +153,8 @@ function render() {
   $('#iAre').textContent = fn(i.are); $('#iAre').classList.toggle('warnTxt', i.are < 0);
   $('#iAreB').textContent = i.are > 0 ? '≈ ' + fd(i.are / (N(cfg.latasBulto) || 1)) + ' bultos' : '';
 
-  const fi = movs.filter(x => x.t === 'venta' && !x.pagado).sort((a, b) => (a.f < b.f ? -1 : 1));
-  const tf = fi.reduce((a, x) => a + N(x.b) * N(x.p), 0);
+  const fi = movs.filter(x => x.t === 'venta' && saldo(x) > 0).sort((a, b) => (a.f < b.f ? -1 : 1));
+  const tf = fi.reduce((a, x) => a + saldo(x), 0);
   $('#fiados').innerHTML = fi.length
     ? '<ul class="hl">' + fi.map(x => fila(x, true)).join('') + `</ul><div class="kv"><span>Total por cobrar</span><b class="num tot">${fm(tf)}</b></div>`
     : `<p class="empty">${I('circle-check')}Nadie te debe. Las ventas sin pagar aparecen aquí.</p>`;
@@ -196,25 +215,35 @@ const confirmar = (titulo, texto, ok, peligro = false) => modal({ titulo, html: 
 function detalle(x) {
   const kv = (...p) => '<div class="kv">' + p.map(([a, b]) => `<span>${a}</span><b>${b}</b>`).join('') + '</div>';
   const f = ['Fecha', fechaL(x.f)];
-  if (x.t === 'venta') return kv(f, ['Cliente', esc(x.c) || '—'], ['Bloques', fn(x.b)], ['Precio c/u', fm(x.p)], ['Total', `<span class="tot">${fm(N(x.b) * N(x.p))}</span>`], ['Estado', x.pagado ? 'Pagado' + (x.fPago ? ' el ' + fecha(x.fPago) : '') : 'Fiado (sin pagar)']);
+  if (x.t === 'venta') return kv(f, ['Cliente', esc(x.c) || '—'], ['Bloques', fn(x.b)], ['Precio c/u', fm(x.p)], ['Total', `<span class="tot">${fm(N(x.b) * N(x.p))}</span>`], ['Estado', saldo(x) <= 0 ? 'Pagado' + (x.fPago ? ' el ' + fecha(x.fPago) : '') : `Debe <span class="neg">${fm(saldo(x))}</span>`], ...(x.abonos || []).map(a => ['Abono ' + fecha(a.f), fm(a.v)]));
   if (x.t === 'prod') return kv(f, ['Bultos usados', fd(N(x.bu))], ['Bloques que salieron', fn(x.bl)], ['Partidos / malos', fn(x.ma)], ['Bloques buenos', fn(N(x.bl) - N(x.ma))], ['Mano de obra', fm(x.mo)]);
   if (x.t === 'compra') return kv(f, ['Producto', x.k === 'cemento' ? 'Cemento' : 'Arena'], [x.k === 'cemento' ? 'Bultos' : 'Viajes', fd(N(x.q))], ...(x.k === 'arena' ? [['Latas por viaje', fn(x.l)]] : []), ['Total pagado', `<span class="tot">${fm(x.v)}</span>`]);
   return kv(f, ['Concepto', esc(x.c)], ['Valor', `<span class="tot">${fm(x.v)}</span>`]);
 }
 async function verMov(id) {
   const x = movs.find(m => m.id === id); if (!x) return;
-  const botones = [{ txt: 'Borrar', val: 'del', cls: 'danger', ic: 'trash-2' }];
-  if (x.t === 'venta' && !x.pagado) botones.push({ txt: 'Marcar pagado', val: 'pay', cls: 'pri', ic: 'circle-check' });
+  const botones = [{ txt: 'Borrar', val: 'del', cls: 'danger', ic: 'trash-2' }, { txt: 'Editar', val: 'edit', ic: 'pencil' }];
+  if (x.t === 'venta' && saldo(x) > 0) botones.push({ txt: 'Cobrar', val: 'pay', cls: 'pri', ic: 'hand-coins' });
   botones.push({ txt: 'Cerrar', val: null });
   const r = await modal({ titulo: TIPO[x.t].n, html: detalle(x), botones });
+  if (r === 'edit') abrirReg(x.t, x);
   if (r === 'pay') await pagar(id);
   if (r === 'del') await borrar(id);
 }
 async function pagar(id) {
   const m = movs.find(x => x.id === id); if (!m) return;
-  const ok = await confirmar('Marcar como pagado', `¿<b>${esc(m.c || 'El cliente')}</b> ya pagó <b>${fm(N(m.b) * N(m.p))}</b>?`, 'Sí, ya pagó');
-  if (!ok) return;
-  await guardar({ ...m, pagado: true, fPago: hoy() }); toast('Venta marcada como pagada');
+  const debe = saldo(m);
+  const r = await modal({
+    titulo: 'Cobrar venta',
+    html: `<p class="conf"><b>${esc(m.c || 'El cliente')}</b> debe <b>${fm(debe)}</b>${cobrado(m) ? ` (ya pagó ${fm(cobrado(m))} de ${fm(totalV(m))})` : ''}.</p><label class="money">¿Cuánto paga ahora?<input type="text" id="aMonto" inputmode="numeric" value="${num(debe)}"></label>`,
+    botones: [{ txt: 'Cancelar', val: false }, { txt: 'Pagó todo', val: 'todo', ic: 'circle-check' }, { txt: 'Registrar abono', val: 'abono', cls: 'pri' }],
+  });
+  if (!r) return;
+  const v = r === 'todo' ? debe : Math.min(debe, N($('#aMonto').value));
+  if (!(v > 0)) return toast('Escribe cuánto pagó', true);
+  const pagado = cobrado(m) + v >= totalV(m);
+  await guardar({ ...m, abonos: [...(m.abonos || []), { f: hoy(), v }], pagado, ...(pagado ? { fPago: hoy() } : {}) });
+  toast(pagado ? 'Venta pagada completa' : `Abono de ${fm(v)} registrado`);
 }
 async function borrar(id) {
   const ok = await confirmar('Borrar registro', 'Este registro se eliminará y los totales se recalcularán. No se puede deshacer.', 'Sí, borrar', true);
@@ -222,6 +251,40 @@ async function borrar(id) {
   const r = todos.find(x => x.id === id);
   if (r) { await guardarRegistro({ ...r, borrado: true }); await recargar(); toast('Registro borrado'); }
 }
+
+// ---------- compartir resumen ----------
+function resumen() {
+  const s = stats(mes), i = inv();
+  const por = new Map();
+  for (const x of movs) if (x.t === 'venta' && saldo(x) > 0) { const k = (x.c || 'Sin nombre').trim(); por.set(k, (por.get(k) || 0) + saldo(x)); }
+  const deudas = [...por].sort((a, b) => b[1] - a[1]);
+  const total = deudas.reduce((a, d) => a + d[1], 0);
+  const L = [`*Mi Bloquera · ${mesNom(mes)}*`, '',
+    `💰 Ganancia del mes: *${fm(s.gan)}*`,
+    `🧱 Bloques vendidos: ${fn(s.vend)}`,
+    `🧾 Total vendido: ${fm(s.val)}`,
+    `💵 Dinero en caja: ${fm(s.caja)}`, '',
+    '*Lo que tengo*',
+    `• Bloques listos: ${fn(i.listos)}${i.curando ? ` (+${fn(i.curando)} en curado)` : ''}`,
+    `• Cemento: ${fd(i.cem)} bultos`,
+    `• Arena: ${fn(i.are)} latas`];
+  if (deudas.length) {
+    L.push('', `*Me deben ${fm(total)}*`);
+    deudas.slice(0, 10).forEach(([c, v]) => L.push(`• ${c}: ${fm(v)}`));
+    if (deudas.length > 10) L.push(`• y ${deudas.length - 10} más`);
+  }
+  return L.join('\n');
+}
+async function compartir() {
+  const txt = resumen();
+  const r = await modal({ titulo: 'Compartir resumen', html: `<pre class="share">${esc(txt)}</pre>`, botones: [{ txt: 'Cerrar', val: null }, { txt: 'Copiar', val: 'copy', ic: 'copy' }, { txt: 'Compartir', val: 'share', cls: 'pri', ic: 'share-2' }] });
+  if (r === 'copy') { try { await navigator.clipboard.writeText(txt); toast('Resumen copiado'); } catch { toast('No se pudo copiar', true); } }
+  if (r === 'share') {
+    try { await Share.share({ title: 'Resumen Mi Bloquera', text: txt, dialogTitle: 'Compartir resumen' }); }
+    catch (e) { if (!/cancel/i.test(String(e?.message))) window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank'); }
+  }
+}
+$('#bShare').onclick = compartir;
 
 // ---------- formularios ----------
 function resetF() {
@@ -235,8 +298,24 @@ const vTot = () => { const t = N($('#vB').value) * N($('#vP').value); $('#vTot')
 const pHint = () => { const b = N($('#pBu').value); $('#pHint').textContent = b ? `Usa ${fn(b * N(cfg.latasBulto))} latas de arena. Costo estimado: ${fm(b * costos().bulto)}.` : ''; };
 const kTipo = () => { const ar = $('#kT').value === 'arena'; $('#kLl').hidden = !ar; $('#kQl').textContent = ar ? 'Viajes' : 'Bultos'; };
 const kAuto = () => { const q = N($('#kQ').value); setN($('#kV'), q ? Math.round(q * ($('#kT').value === 'arena' ? N(cfg.viaje) : N(cfg.cemento))) : ''); };
+let editId = null;
 async function enviar(m, msg) {
-  try { await guardar(m); $('#dReg').close(); toast(msg); } catch (e) { toast('No se pudo guardar: ' + e.message, true); }
+  try {
+    if (editId) {
+      const o = movs.find(x => x.id === editId);
+      if (!o) throw new Error('el registro ya no existe');
+      m = { ...o, ...m, id: editId };
+      if (m.t === 'venta') { if (m.pagado && !o.pagado) m.fPago = hoy(); if (!m.pagado) { delete m.fPago; if (o.pagado) m.abonos = []; } }
+      msg = 'Cambios guardados';
+    } else if (m.t === 'venta') m.cu = costos().bloque;
+    await guardar(m); $('#dReg').close(); toast(msg);
+  } catch (e) { toast('No se pudo guardar: ' + e.message, true); }
+}
+function llenar(x) {
+  if (x.t === 'venta') { setN($('#vB'), x.b); setN($('#vP'), x.p); $('#vC').value = x.c || ''; $('#vPag').checked = !!x.pagado; $('#vF').value = x.f; vTot(); }
+  else if (x.t === 'prod') { setN($('#pBu'), x.bu); setN($('#pBl'), x.bl); setN($('#pMa'), x.ma); setN($('#pMo'), x.mo); $('#pF').value = x.f; pHint(); }
+  else if (x.t === 'compra') { $('#kT').value = x.k; kTipo(); setN($('#kQ'), x.q); setN($('#kV'), x.v); setN($('#kL'), x.l || cfg.latasViaje); $('#kF').value = x.f; }
+  else { $('#gC').value = x.c || ''; setN($('#gV'), x.v); $('#gF').value = x.f; }
 }
 const falta = t => { toast(t, true); return false; };
 
@@ -256,6 +335,7 @@ function fillCfg() {
 }
 $('#f-cfg').onsubmit = async e => {
   e.preventDefault();
+  await congelarCostos(true); // antes de cambiar precios, fija el costo de las ventas anteriores
   const c = { ...cfg }; $$('[data-c]').forEach(i => (c[i.dataset.c] = N(i.value)));
   await guardarRegistro({ id: cfgId(), tipo: 'config', fecha: null, datos: c });
   await recargar();
@@ -276,7 +356,15 @@ function elegirForm(f) {
   $('#regCard').dataset.f = f;
   $('#dRegT').textContent = { venta: 'Nueva venta', prod: 'Nueva producción', compra: 'Nueva compra', gasto: 'Nuevo gasto' }[f];
 }
-function abrirReg(f = 'venta') { resetF(); elegirForm(f); $('#dReg').showModal(); }
+function abrirReg(f = 'venta', x = null) {
+  editId = x ? x.id : null;
+  resetF(); elegirForm(f);
+  $('#seg').hidden = !!x;
+  if (x) { llenar(x); $('#dRegT').textContent = { venta: 'Editar venta', prod: 'Editar producción', compra: 'Editar compra', gasto: 'Editar gasto' }[f]; }
+  $$('#dReg form .btn.pri').forEach(b => { b.dataset.txt ??= b.textContent; b.textContent = x ? 'Guardar cambios' : b.dataset.txt; });
+  $('#dReg').showModal();
+}
+$('#dReg').addEventListener('close', () => { editId = null; $('#seg').hidden = false; });
 
 $('#tabs').onclick = e => { const b = e.target.closest('[data-v]'); if (b) irA(b.dataset.v); };
 $('#bNuevo').onclick = () => abrirReg('venta');
@@ -319,6 +407,16 @@ window.addEventListener('online', netTxt); window.addEventListener('offline', ()
 alCambiar(async (terminó, bajóDatos) => { if (bajóDatos || terminó) await recargar(); else renderSync(); });
 iniciarSincronizacionAutomatica();
 setInterval(() => { if (!$('#app').hidden) renderSync(); }, 30000);
+
+// botón "Atrás" de Android: cierra el modal abierto, vuelve a Inicio o sale
+try {
+  CapApp.addListener('backButton', () => {
+    const abierto = [$('#dGen'), $('#dReg')].find(d => d.open);
+    if (abierto) abierto.close();
+    else if (!$('#app').hidden && $('#app').dataset.view !== 'inicio') irA('inicio');
+    else CapApp.exitApp();
+  });
+} catch { /* en el navegador no existe */ }
 
 icons();
 (async () => {

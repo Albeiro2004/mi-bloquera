@@ -10,7 +10,9 @@
   },
   "dependencies": {
     "@capacitor/android": "^9.1.1",
+    "@capacitor/app": "^9.0.2",
     "@capacitor/core": "^9.1.1",
+    "@capacitor/share": "^9.0.2",
     "lucide": "^1.90.0"
   },
   "devDependencies": {
