@@ -1,0 +1,9 @@
+{
+  "appId": "com.mibloquera.app",
+  "appName": "Mi Bloquera",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#f4f5f7" },
+  "plugins": {
+    "SystemBars": { "style": "LIGHT" }
+  }
+}

@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b2a6b">
+<title>Mi Bloquera</title>
+<link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+
+<!-- ============ LOGIN ============ -->
+<section id="login" class="login" hidden>
+  <div class="login-box">
+    <img class="logo" src="./logo.png" alt="" width="88" height="88">
+    <h1>Mi Bloquera</h1>
+    <p class="sub">Control de producción, ventas y ganancias</p>
+    <form id="fLogin" class="form login-card" autocomplete="on">
+      <label>Usuario<input id="lUsu" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+      <label>Contraseña
+        <span class="pass"><input id="lCla" type="password" autocomplete="current-password" required><button type="button" id="verCla" aria-label="Mostrar contraseña"><i data-lucide="eye"></i></button></span>
+      </label>
+      <p class="err" id="lErr" role="alert"></p>
+      <button class="btn pri" id="lBtn">Entrar</button>
+    </form>
+    <p class="sub small" id="lNet"></p>
+  </div>
+</section>
+
+<!-- ============ APP ============ -->
+<div id="app" data-view="inicio" hidden>
+
+<nav class="tabs" id="tabs" aria-label="Secciones">
+  <div class="nbrand"><img src="./logo.png" alt="" width="40" height="40"><span>Mi Bloquera</span></div>
+  <button class="nuevo" id="bNuevo"><i data-lucide="plus"></i><span>Nuevo registro</span></button>
+  <button data-v="inicio" aria-current="true"><i data-lucide="layout-dashboard"></i><span>Inicio</span></button>
+  <button data-v="historial"><i data-lucide="list"></i><span>Historial</span></button>
+  <button data-v="ajustes"><i data-lucide="settings"></i><span>Ajustes</span></button>
+</nav>
+
+<div class="content">
+<header class="bar">
+  <div class="bar-in">
+    <div class="brand-m"><img src="./logo.png" alt="" width="30" height="30"><b>Mi Bloquera</b></div>
+    <h1 id="vTitulo" class="vt">Inicio</h1>
+    <div class="mes">
+      <button id="mPrev" aria-label="Mes anterior"><i data-lucide="chevron-left"></i></button><span id="mLbl"></span><button id="mNext" aria-label="Mes siguiente"><i data-lucide="chevron-right"></i></button>
+    </div>
+    <button class="chip" id="chip" aria-label="Estado de sincronización"><i class="dot"></i><span id="chipTxt">…</span></button>
+  </div>
+</header>
+
+<main class="wrap">
+  <!-- INICIO -->
+  <section class="view on" id="v-inicio">
+    <div class="kpis">
+      <div class="kpi main">
+        <span class="ki"><i data-lucide="trending-up"></i></span>
+        <div><small>Ganancia del mes</small><b class="num" id="hGan">$0</b><em>Lo vendido, menos el costo de los bloques y los gastos</em></div>
+      </div>
+      <div class="kpi">
+        <span class="ki b"><i data-lucide="brick-wall"></i></span>
+        <div><small>Bloques vendidos</small><b class="num" id="hVend">0</b></div>
+      </div>
+      <div class="kpi">
+        <span class="ki g"><i data-lucide="banknote"></i></span>
+        <div><small>Total vendido</small><b class="num" id="hVal">$0</b></div>
+      </div>
+      <div class="kpi">
+        <span class="ki o"><i data-lucide="wallet"></i></span>
+        <div><small>Dinero en caja</small><b class="num" id="hCaja">$0</b><em>Cobrado menos pagado</em></div>
+      </div>
+    </div>
+
+    <div class="quick" aria-label="Acciones rápidas">
+      <button data-go="venta" class="q venta"><i data-lucide="banknote"></i>Vender</button>
+      <button data-go="prod" class="q prod"><i data-lucide="factory"></i>Producir</button>
+      <button data-go="compra" class="q compra"><i data-lucide="shopping-cart"></i>Comprar</button>
+      <button data-go="gasto" class="q gasto"><i data-lucide="receipt"></i>Gasto</button>
+    </div>
+
+    <div class="grid2">
+      <section class="panel">
+        <header class="ph"><i data-lucide="boxes"></i><h2>Lo que tengo ahora</h2></header>
+        <div class="pb inv">
+          <div class="r"><span class="ic ic-b"><i data-lucide="brick-wall"></i></span><div><b class="num" id="iListos">0</b><small>bloques listos para vender</small></div><small class="num right" id="iCur"></small></div>
+          <div class="r"><span class="ic ic-c"><i data-lucide="package"></i></span><div><b class="num" id="iCem">0</b><small>bultos de cemento</small></div><small class="num right" id="iCemB"></small></div>
+          <div class="r"><span class="ic ic-a"><i data-lucide="mountain"></i></span><div><b class="num" id="iAre">0</b><small>latas de arena</small></div><small class="num right" id="iAreB"></small></div>
+        </div>
+      </section>
+
+      <section class="panel">
+        <header class="ph"><i data-lucide="hand-coins"></i><h2>Me deben (fiados)</h2></header>
+        <div class="pb" id="fiados"></div>
+      </section>
+
+      <section class="panel">
+        <header class="ph"><i data-lucide="chart-column"></i><h2>Ganancia mes a mes</h2></header>
+        <div class="pb"><div class="bars" id="bars"></div></div>
+      </section>
+
+      <section class="panel">
+        <header class="ph"><i data-lucide="calculator"></i><h2>¿A cómo vendo?</h2></header>
+        <div class="pb">
+          <p class="hint">Pon un precio y mira cuánto ganas.</p>
+          <div class="row2">
+            <label class="money">Precio por bloque<input type="text" id="cPre" inputmode="numeric"></label>
+            <label>Bloques al mes<input type="text" id="cMes" inputmode="numeric" value="2.000"></label>
+          </div>
+          <div class="kv" id="cOut"></div>
+        </div>
+      </section>
+    </div>
+  </section>
+
+  <!-- HISTORIAL -->
+  <section class="view" id="v-historial">
+    <div class="filt" id="filt">
+      <button data-k="" aria-pressed="true">Todo</button><button data-k="venta" aria-pressed="false"><i data-lucide="banknote"></i>Ventas</button><button data-k="prod" aria-pressed="false"><i data-lucide="factory"></i>Producción</button><button data-k="compra" aria-pressed="false"><i data-lucide="shopping-cart"></i>Compras</button><button data-k="gasto" aria-pressed="false"><i data-lucide="receipt"></i>Gastos</button>
+    </div>
+    <section class="panel table">
+      <div class="th"><span></span><span>Movimiento</span><span class="right">Valor</span><span>Estado</span></div>
+      <ul class="hl" id="hist"></ul>
+    </section>
+    <p class="hint center">Toca un movimiento para ver el detalle o borrarlo.</p>
+  </section>
+
+  <!-- AJUSTES -->
+  <section class="view" id="v-ajustes">
+    <div class="grid2">
+      <section class="panel">
+        <header class="ph"><i data-lucide="sliders-horizontal"></i><h2>Precios y rendimiento</h2></header>
+        <div class="pb">
+          <p class="hint">Con estos valores se calcula el costo de cada bloque y se llenan los formularios.</p>
+          <form class="form" id="f-cfg">
+            <div class="row2"><label class="money">Precio venta bloque<input type="text" data-c="precio" inputmode="numeric"></label><label class="money">Bulto de cemento<input type="text" data-c="cemento" inputmode="numeric"></label></div>
+            <div class="row2"><label class="money">Viaje de arena<input type="text" data-c="viaje" inputmode="numeric"></label><label>Latas por viaje<input type="text" data-c="latasViaje" inputmode="numeric"></label></div>
+            <div class="row2"><label>Latas por bulto<input type="text" data-c="latasBulto" inputmode="decimal" data-dec></label><label>Bloques por bulto<input type="text" data-c="bloquesBulto" inputmode="numeric"></label></div>
+            <div class="row2"><label class="money">Mano de obra por bulto<input type="text" data-c="mo" inputmode="numeric"></label><label class="money">Luz/gasolina por bulto<input type="text" data-c="en" inputmode="numeric"></label></div>
+            <label>Días de curado antes de vender<input type="text" data-c="curado" inputmode="numeric"></label>
+            <button class="btn pri">Guardar precios</button>
+          </form>
+          <div class="kv" id="cfgOut"></div>
+        </div>
+      </section>
+      <section class="panel">
+        <header class="ph"><i data-lucide="user"></i><h2>Cuenta y sincronización</h2></header>
+        <div class="pb">
+          <div class="kv" id="cuenta"></div>
+          <p class="err" id="syncErr"></p>
+          <div class="row2 gap">
+            <button class="btn" id="bSync"><i data-lucide="refresh-cw"></i>Sincronizar</button>
+            <button class="btn danger" id="bSalir"><i data-lucide="log-out"></i>Cerrar sesión</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </section>
+</main>
+</div>
+
+<!-- ============ MODAL: NUEVO REGISTRO ============ -->
+<dialog id="dReg" class="dlg">
+  <div class="dh"><h2 id="dRegT">Nuevo registro</h2><button class="x" data-close aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+  <div class="db">
+    <div class="seg" id="seg">
+      <button data-f="venta" aria-pressed="true"><i data-lucide="banknote"></i>Venta</button>
+      <button data-f="prod" aria-pressed="false"><i data-lucide="factory"></i>Producción</button>
+      <button data-f="compra" aria-pressed="false"><i data-lucide="shopping-cart"></i>Compra</button>
+      <button data-f="gasto" aria-pressed="false"><i data-lucide="receipt"></i>Gasto</button>
+    </div>
+    <div id="regCard" data-f="venta">
+      <form class="form f-venta" id="f-venta">
+        <p class="hint">Anota los bloques que vendiste.</p>
+        <div class="row2"><label>Bloques<input type="text" id="vB" inputmode="numeric" required></label><label class="money">Precio c/u<input type="text" id="vP" inputmode="numeric" required></label></div>
+        <label>Cliente (opcional)<input id="vC" autocomplete="off"></label>
+        <label>Fecha<input type="date" id="vF" class="fecha"></label>
+        <label class="chk"><input type="checkbox" id="vPag" checked>Ya pagó</label>
+        <p class="total" id="vTot"></p>
+        <div class="df"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Guardar venta</button></div>
+      </form>
+      <form class="form f-prod" id="f-prod" hidden>
+        <p class="hint">Bultos que gastaste y bloques que salieron.</p>
+        <div class="row2"><label>Bultos usados<input type="text" id="pBu" inputmode="decimal" data-dec required></label><label>Bloques que salieron<input type="text" id="pBl" inputmode="numeric" required></label></div>
+        <div class="row2"><label>Partidos / malos<input type="text" id="pMa" inputmode="numeric" value="0"></label><label class="money">Pagué mano de obra<input type="text" id="pMo" inputmode="numeric" value="0"></label></div>
+        <label>Fecha<input type="date" id="pF" class="fecha"></label>
+        <p class="hint" id="pHint"></p>
+        <div class="df"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Guardar producción</button></div>
+      </form>
+      <form class="form f-compra" id="f-compra" hidden>
+        <p class="hint">Cemento o arena que compraste.</p>
+        <label>¿Qué compró?<select id="kT"><option value="cemento">Cemento (bultos)</option><option value="arena">Arena (viajes)</option></select></label>
+        <div class="row2"><label><span id="kQl">Bultos</span><input type="text" id="kQ" inputmode="decimal" data-dec required></label><label class="money">Total pagado<input type="text" id="kV" inputmode="numeric" required></label></div>
+        <label id="kLl" hidden>Latas por viaje<input type="text" id="kL" inputmode="numeric"></label>
+        <label>Fecha<input type="date" id="kF" class="fecha"></label>
+        <div class="df"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Guardar compra</button></div>
+      </form>
+      <form class="form f-gasto" id="f-gasto" hidden>
+        <p class="hint">Gasolina, repuestos, transporte u otros.</p>
+        <label>Concepto<input id="gC" required placeholder="Gasolina, repuesto, transporte…" autocomplete="off"></label>
+        <label class="money">Valor<input type="text" id="gV" inputmode="numeric" required></label>
+        <label>Fecha<input type="date" id="gF" class="fecha"></label>
+        <div class="df"><button type="button" class="btn" data-close>Cancelar</button><button class="btn pri">Guardar gasto</button></div>
+      </form>
+    </div>
+  </div>
+</dialog>
+
+<!-- ============ MODAL GENÉRICO (detalle / confirmar) ============ -->
+<dialog id="dGen" class="dlg chico">
+  <div class="dh"><h2 id="gT"></h2><button class="x" data-close aria-label="Cerrar"><i data-lucide="x"></i></button></div>
+  <div class="db" id="gB"></div>
+  <div class="df" id="gPie"></div>
+</dialog>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mi Bloquera</string>
+    <string name="title_activity_main">Mi Bloquera</string>
+    <string name="package_name">com.mibloquera.app</string>
+    <string name="custom_url_scheme">com.mibloquera.app</string>
+</resources>
